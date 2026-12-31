@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B0E14">
+<title>JARVIS Remote</title>
+<style>
+  :root {
+    --bg:#0B0E14;--surface:#141821;--surface-2:#1C2230;--primary:#7C8CFF;--primary-fg:#0B0E14;
+    --secondary:#4ECDC4;--text:#E6E8EF;--text-dim:rgba(230,232,239,.55);--text-faint:rgba(230,232,239,.35);
+    --danger:#FF6B6B;--ok:#4ADE80;--outline:#2A3242;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;
+    overflow:hidden;overscroll-behavior:none}
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh;
+    padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .topbar{display:flex;align-items:center;padding:12px 16px;gap:8px}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:var(--danger);transition:.3s;flex-shrink:0}
+  .status-dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(74,222,128,.6)}
+  .status-text{font-size:13px}
+  .header-card{margin:4px 16px 12px;background:var(--surface);border-radius:24px;padding:18px 20px}
+  .header-title{font-size:20px;font-weight:600;margin:0}
+  .header-sub{font-size:13px;color:var(--text-dim);margin:4px 0 0}
+  .chat{flex:1;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:10px}
+  .chat::-webkit-scrollbar{display:none}
+  .empty{text-align:center;margin-top:40px;color:var(--text-faint)}
+  .empty-title{font-size:14px;color:var(--text-dim);margin:0 0 6px}
+  .empty-hint{font-size:12px;margin:0}
+  .bubble-row{display:flex;animation:fadeUp .22s ease-out}
+  .bubble-row.user{justify-content:flex-end}
+  .bubble-row.ai,.bubble-row.system{justify-content:flex-start}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  .bubble{max-width:78%;padding:10px 14px;font-size:14px;word-wrap:break-word;overflow-wrap:anywhere}
+  .bubble.user{background:var(--primary);color:var(--primary-fg);border-radius:18px 18px 4px 18px;font-weight:500}
+  .bubble.ai{background:var(--surface-2);color:var(--text);border-radius:18px 18px 18px 4px}
+  .bubble.system{background:var(--surface);color:var(--text-dim);border-radius:18px 18px 18px 4px;font-size:13px;display:flex;align-items:center;gap:8px}
+  .bubble.system.error{background:rgba(255,107,107,.1);color:var(--danger)}
+  .bubble.system.loading::before{content:"";width:12px;height:12px;border:2px solid var(--secondary);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .bubble-image{max-width:78%;border-radius:12px;border:1px solid var(--outline)}
+  .chips{display:flex;gap:8px;padding:0 16px 8px;overflow-x:auto}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex-shrink:0;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--outline);
+    border-radius:18px;padding:6px 14px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .input-bar{background:var(--surface);border-radius:24px 24px 0 0;padding:12px 16px;display:flex;gap:8px;
+    align-items:center;border-top:1px solid var(--outline)}
+  .input{flex:1;background:var(--surface-2);border:none;outline:none;color:var(--text);border-radius:24px;
+    padding:12px 16px;font-size:14px;font-family:inherit;min-width:0}
+  .input::placeholder{color:var(--text-faint)}
+  .btn-circle{width:46px;height:46px;border-radius:50%;border:none;display:flex;align-items:center;
+    justify-content:center;cursor:pointer;flex-shrink:0;transition:transform .1s,opacity .2s}
+  .btn-circle:active:not(:disabled){transform:scale(.94)}
+  .btn-circle:disabled{opacity:.35}
+  .btn-circle svg{width:20px;height:20px}
+  .btn-mic{background:var(--surface-2);color:var(--text)}
+  .btn-mic.recording{background:var(--danger);color:white}
+  .btn-send{background:var(--primary);color:var(--primary-fg)}
+  .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--surface);
+    color:var(--text);padding:10px 18px;border-radius:12px;font-size:13px;box-shadow:0 4px 20px rgba(0,0,0,.5);
+    opacity:0;transition:.3s;pointer-events:none;z-index:200}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">Menghubungkan...</span>
+  </div>
+
+  <div class="header-card">
+    <h1 class="header-title">JARVIS</h1>
+    <p class="header-sub">Kontrol penuh laptop lewat suara & teks</p>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="chips">
+    <button class="chip" data-text="putar lagu Hindia">🎵 Putar Hindia</button>
+    <button class="chip" data-text="buka chrome">🌐 Buka Chrome</button>
+    <button class="chip" data-text="ambil screenshot">📸 Screenshot</button>
+    <button class="chip" data-text="buka notepad lalu ketik halo dunia">⌨️ Ngetik</button>
+    <button class="chip" data-text="kunci layar">🔒 Kunci</button>
+  </div>
+
+  <div class="input-bar">
+    <button class="btn-circle btn-mic" id="micBtn">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+        <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+      </svg>
+    </button>
+    <input class="input" id="input" type="text" placeholder="Ketik atau ucapkan..." autocomplete="off">
+    <button class="btn-circle btn-send" id="sendBtn" disabled>
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const $chat=document.getElementById("chat"),$input=document.getElementById("input"),
+        $sendBtn=document.getElementById("sendBtn"),$micBtn=document.getElementById("micBtn"),
+        $statusDot=document.getElementById("statusDot"),$statusText=document.getElementById("statusText"),
+        $toast=document.getElementById("toast");
+  const messages=[]; let ws=null,connected=false,isThinking=false,mediaRecorder=null,audioChunks=[],isRecording=false;
+
+  function setStatus(ok,txt){connected=ok;$statusDot.classList.toggle("ok",ok);$statusText.textContent=txt||(ok?"Terhubung ke PC":"Tidak terhubung");}
+  function toast(m){$toast.textContent=m;$toast.classList.add("show");setTimeout(()=>$toast.classList.remove("show"),2200);}
+  function setThinking(v){isThinking=v;$sendBtn.disabled=v||!$input.value.trim();$micBtn.disabled=v;}
+  function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+  function render(){
+    if(messages.length===0){$chat.innerHTML=`<div class="empty"><p class="empty-title">Siap menerima perintah</p><p class="empty-hint">Ketik atau ucapkan perintah</p></div>`;return;}
+    $chat.innerHTML=messages.map(m=>{
+      if(m.role==="image")return `<div class="bubble-row ai"><img class="bubble-image" src="${m.text}"></div>`;
+      const cls=["bubble",m.role].concat(m.status?[m.status]:[]).join(" ");
+      return `<div class="bubble-row ${m.role}"><div class="${cls}">${esc(m.text)}</div></div>`;
+    }).join("");
+    $chat.scrollTop=$chat.scrollHeight;
+  }
+  function add(role,text,status){messages.push({role,text,status:status||null});render();}
+  function speak(t){if(!("speechSynthesis"in window))return;try{window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="id-ID";u.rate=1.05;const v=window.speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith("id"));if(v)u.voice=v;window.speechSynthesis.speak(u);}catch(_){}}
+
+  function connectWS(){
+    const proto=location.protocol==="https:"?"wss:":"ws:";
+    const url=proto+"//"+location.host+"/ws";
+    ws=new WebSocket(url);
+    ws.onopen=()=>setStatus(true);
+    ws.onclose=()=>{setStatus(false);setTimeout(connectWS,3000);};
+    ws.onerror=()=>setStatus(false);
+    ws.onmessage=(ev)=>{
+      let d;try{d=JSON.parse(ev.data);}catch(_){return;}
+      if(d.type==="pong"||d.type==="client_connected")return;
+      if(d.type==="tool_start"){add("system","Menjalankan: "+d.tool,"loading");return;}
+      if(d.type==="tool_result"){
+        const i=messages.findIndex(m=>m.role==="system"&&m.status==="loading");
+        if(i>=0){messages[i].text=d.message||"Selesai";messages[i].status=d.status==="ok"?null:"error";render();}
+        if(d.image)add("image",d.image);
+        return;
+      }
+      if(d.type==="ai_reply"){add("ai",d.text||"(kosong)");speak(d.text||"");setThinking(false);return;}
+      if(d.type==="transcript"){if(d.text){$input.value=d.text;$sendBtn.disabled=false;sendChat(d.text);}else toast("Tidak ada suara");return;}
+      if(d.type==="error"){add("system","Error: "+(d.message||"?"),"error");setThinking(false);return;}
+    };
+  }
+
+  function sendChat(text){
+    if(!text.trim()||isThinking)return;
+    if(!ws||ws.readyState!==1){add("system","Belum terhubung ke laptop","error");return;}
+    add("user",text);$input.value="";setThinking(true);
+    ws.send(JSON.stringify({type:"chat",text}));
+  }
+
+  async function startRec(){
+    if(isRecording)return;
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      audioChunks=[];mediaRecorder=new MediaRecorder(stream);
+      mediaRecorder.ondataavailable=(e)=>{if(e.data.size>0)audioChunks.push(e.data);};
+      mediaRecorder.onstop=async()=>{
+        stream.getTracks().forEach(t=>t.stop());
+        const blob=new Blob(audioChunks,{type:"audio/webm"});
+        isRecording=false;$micBtn.classList.remove("recording");
+        if(blob.size<1000){toast("Rekaman terlalu pendek");return;}
+        toast("Mengirim suara...");
+        const reader=new FileReader();
+        reader.onloadend=()=>{
+          const b64=String(reader.result).split(",")[1]||"";
+          if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:"audio",audio:b64}));
+          else toast("Belum terhubung ke laptop");
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorder.start();isRecording=true;$micBtn.classList.add("recording");toast("Mendengarkan...");
+    }catch(e){toast("Mic error: "+e.message);isRecording=false;}
+  }
+  function stopRec(){if(mediaRecorder&&isRecording)mediaRecorder.stop();}
+
+  $input.addEventListener("input",()=>{$sendBtn.disabled=isThinking||!$input.value.trim();});
+  $input.addEventListener("keydown",(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat($input.value);}});
+  $sendBtn.addEventListener("click",()=>sendChat($input.value));
+  $micBtn.addEventListener("click",()=>{if(isRecording)stopRec();else startRec();});
+  document.querySelectorAll(".chip").forEach(el=>{
+    el.addEventListener("click",()=>{const t=el.getAttribute("data-text");$input.value=t;$sendBtn.disabled=false;sendChat(t);});
+  });
+
+  render();setStatus(false,"Menghubungkan...");setThinking(false);connectWS();
+  if("speechSynthesis"in window){window.speechSynthesis.getVoices();window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();}
+})();
+</script>
+</body>
+</html>
