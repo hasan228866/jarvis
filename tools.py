@@ -1,5 +1,4 @@
 import os
-import sys
 import time
 import base64
 import io
@@ -11,10 +10,10 @@ import pyperclip
 from PIL import ImageGrab
 import requests
 
-# ============ SPOTIFY (opsional) ============
+# ============ SPOTIFY (opsional, isi kalau mau play lagu) ============
 SPOTIFY_CLIENT_ID = "GANTI_CLIENT_ID"
 SPOTIFY_CLIENT_SECRET = "GANTI_CLIENT_SECRET"
-# =============================================
+# ====================================================================
 
 TOOL_DEFINITIONS = [
     {"type": "function", "function": {
@@ -40,14 +39,14 @@ TOOL_DEFINITIONS = [
     }},
     {"type": "function", "function": {
         "name": "press_key",
-        "description": "Tekan tombol atau kombinasi. Contoh: 'enter', 'esc', 'ctrl+c', 'alt+tab', 'win+d', 'ctrl+shift+t'.",
+        "description": "Tekan tombol atau kombinasi. Contoh: 'enter', 'esc', 'ctrl+c', 'alt+tab', 'win+d'.",
         "parameters": {"type": "object", "properties": {
             "keys": {"type": "string"}
         }, "required": ["keys"]}
     }},
     {"type": "function", "function": {
         "name": "click",
-        "description": "Klik mouse di posisi tertentu atau di posisi sekarang. button: left/right/double.",
+        "description": "Klik mouse. button: left/right/double.",
         "parameters": {"type": "object", "properties": {
             "x": {"type": "integer"},
             "y": {"type": "integer"},
@@ -56,19 +55,19 @@ TOOL_DEFINITIONS = [
     }},
     {"type": "function", "function": {
         "name": "scroll",
-        "description": "Scroll ke atas atau bawah. amount positif = bawah, negatif = atas.",
+        "description": "Scroll layar. Positif = bawah, negatif = atas.",
         "parameters": {"type": "object", "properties": {
             "amount": {"type": "integer"}
         }, "required": ["amount"]}
     }},
     {"type": "function", "function": {
         "name": "screenshot",
-        "description": "Ambil screenshot layar. Hasilnya akan ditampilkan di HP.",
+        "description": "Ambil screenshot layar dan kirim ke HP",
         "parameters": {"type": "object", "properties": {}}
     }},
     {"type": "function", "function": {
         "name": "volume",
-        "description": "Atur volume (0-100), atau mute/unmute.",
+        "description": "Atur volume (0-100) atau mute/unmute.",
         "parameters": {"type": "object", "properties": {
             "level": {"type": "integer"},
             "mute": {"type": "boolean"}
@@ -90,7 +89,7 @@ TOOL_DEFINITIONS = [
     }},
     {"type": "function", "function": {
         "name": "clipboard",
-        "description": "Baca atau tulis clipboard. action: 'get' atau 'set'.",
+        "description": "Baca atau tulis clipboard. action: get atau set.",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["get", "set"]},
             "text": {"type": "string"}
@@ -103,7 +102,7 @@ TOOL_DEFINITIONS = [
     }},
     {"type": "function", "function": {
         "name": "run_command",
-        "description": "Jalankan perintah shell di komputer. Bisa untuk buka file, cek info, dll.",
+        "description": "Jalankan perintah shell di komputer",
         "parameters": {"type": "object", "properties": {
             "command": {"type": "string"}
         }, "required": ["command"]}
@@ -128,7 +127,6 @@ def _spotify_token():
     if _spotify_cache["token"] and time.time() < _spotify_cache["expires"] - 60:
         return _spotify_cache["token"]
     try:
-        import base64
         auth = base64.b64encode(f"{SPOTIFY_CLIENT_ID}:{SPOTIFY_CLIENT_SECRET}".encode()).decode()
         r = requests.post("https://accounts.spotify.com/api/token",
                           headers={"Authorization": f"Basic {auth}"},
@@ -170,7 +168,6 @@ def _play_spotify(query):
 
 def _open_app(target):
     t = target.strip()
-    # kalau path file ada langsung
     if os.path.exists(t):
         if platform.system() == "Windows":
             os.startfile(t)
@@ -180,10 +177,7 @@ def _open_app(target):
     low = t.lower()
     exe = APP_ALIASES.get(low, t)
     try:
-        if platform.system() == "Windows":
-            subprocess.Popen(exe, shell=True)
-        else:
-            subprocess.Popen(exe, shell=True)
+        subprocess.Popen(exe, shell=True)
         return {"status": "ok", "message": f"Membuka {target}"}
     except Exception as e:
         return {"status": "error", "message": str(e)}
