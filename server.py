@@ -1,7 +1,6 @@
 import asyncio
 import base64
 import json
-import os
 import socket
 import threading
 import time
@@ -13,7 +12,6 @@ import qrcode
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
 
 from tools import execute_tool, TOOL_DEFINITIONS
 
@@ -28,21 +26,22 @@ SYSTEM_PROMPT = (
     "Kamu adalah JARVIS, asisten AI yang mengontrol laptop pengguna melalui tool. "
     "Selalu jawab singkat, natural, dan dalam bahasa Indonesia. "
     "Jika pengguna meminta sesuatu yang bisa dilakukan dengan tool, panggil tool-nya. "
-    "Jika pengguna minta 'putar lagu X', panggil play_spotify dengan query X."
+    "Jika pengguna minta 'putar lagu X', panggil play_spotify dengan query X. "
+    "Jika pengguna meminta serangkaian aksi, panggil tool satu per satu."
 )
 # ================================
 
 app = FastAPI()
-WEB_DIR = Path(__file__).parent / "web"
-app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+BASE_DIR = Path(__file__).parent   # index.html sejajar dengan server.py
+INDEX_HTML = BASE_DIR / "index.html"
 
-# ===== QR PAGE (dibuka otomatis di laptop) =====
+# ===== HALAMAN QR (otomatis dibuka di laptop) =====
 @app.get("/qr", response_class=HTMLResponse)
 async def qr_page():
     ip = get_local_ip()
     url = f"http://{ip}:8000/"
     img = qrcode.make(url)
-    p = Path(__file__).parent / "_qr.png"
+    p = BASE_DIR / "_qr.png"
     img.save(p)
     qr_b64 = base64.b64encode(p.read_bytes()).decode()
     return f"""
@@ -86,7 +85,7 @@ async def qr_page():
 
 @app.get("/")
 async def index():
-    return FileResponse(str(WEB_DIR / "index.html"))
+    return FileResponse(str(INDEX_HTML))
 
 # ---------- Groq ----------
 async def groq_chat(messages):
@@ -216,6 +215,5 @@ def open_qr_browser():
     webbrowser.open(f"http://{ip}:8000/qr")
 
 if __name__ == "__main__":
-    # otomatis buka layar QR di laptop
     threading.Thread(target=open_qr_browser, daemon=True).start()
     uvicorn.run(app, host="0.0.0.0", port=8000, log_level="warning")
